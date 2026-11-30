@@ -166,7 +166,8 @@ fi
 
 echo "=== Ente CLI Container Starting ==="
 log "Time (TZ=${TZ})"
-echo "CLI Version: $(/usr/local/bin/ente-cli version 2>&1)"
+# any ente-cli command creates ente-cli.db, so never run it as root here
+echo "CLI Version: $(ente version 2>&1)"
 echo "User: $(id -un) ($(id -u))"
 if [ -n "$HEALTHCHECK_URL" ]; then
     echo "Healthcheck: enabled"

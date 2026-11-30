@@ -51,7 +51,7 @@ cat >"$WORKDIR/Dockerfile" <<EOF
 FROM $IMAGE-base
 RUN printf '%s\n' \
         '#!/bin/sh' \
-        'if [ "\${1:-}" = "version" ]; then echo "ente-cli mock 0.0.0"; exit 0; fi' \
+        'if [ "\${1:-}" = "version" ]; then echo "ente-cli mock 0.0.0 uid=\$(id -u)"; exit 0; fi' \
         'ls . >/dev/null 2>&1 || echo "MOCK_CWD_UNREADABLE"' \
         'echo "MOCK_EXPORT user=\$(id -un) uid=\$(id -u) tz=\${TZ:-unset}"' \
         'if [ -n "\${MOCK_FAIL:-}" ]; then echo "Error syncing account mock: permission denied"; fi' \
@@ -131,6 +131,10 @@ cat "$CRON_LOG"
 
 grep -q 'Selected scheduler: cron (exports run as enteuser)' "$CRON_LOG"
 grep -q 'crond takes over' "$CRON_LOG"
+if ! grep -q 'CLI Version: ente-cli mock 0.0.0 uid=1000' "$CRON_LOG"; then
+    echo "ERROR: ente-cli ran as root at startup, which leaves a root-owned ente-cli.db" >&2
+    exit 1
+fi
 if grep -q 'MOCK_CWD_UNREADABLE' "$CRON_LOG"; then
     echo "ERROR: cron exports start in a directory enteuser can't read" >&2
     exit 1
