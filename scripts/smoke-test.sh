@@ -52,7 +52,9 @@ FROM $IMAGE-base
 RUN printf '%s\n' \
         '#!/bin/sh' \
         'if [ "\${1:-}" = "version" ]; then echo "ente-cli mock 0.0.0"; exit 0; fi' \
+        'ls . >/dev/null 2>&1 || echo "MOCK_CWD_UNREADABLE"' \
         'echo "MOCK_EXPORT user=\$(id -un) uid=\$(id -u) tz=\${TZ:-unset}"' \
+        'if [ -n "\${MOCK_FAIL:-}" ]; then echo "Error syncing account mock: permission denied"; fi' \
         > /usr/local/bin/ente-cli \
     && chmod +x /usr/local/bin/ente-cli
 EOF
@@ -60,6 +62,20 @@ docker build -t "$IMAGE" "$WORKDIR" >"$WORKDIR/build.log" 2>&1 || {
     cat "$WORKDIR/build.log" >&2
     exit 1
 }
+
+echo ""
+echo "=== export that hits an account error ==="
+if FAIL_OUT="$(run_hardened --rm -e MOCK_FAIL=1 "$IMAGE" --run-export 2>&1)"; then
+    echo "$FAIL_OUT"
+    echo "ERROR: an account sync error was reported as success" >&2
+    exit 1
+fi
+echo "$FAIL_OUT"
+if ! printf '%s\n' "$FAIL_OUT" | grep -q 'Job failed with exit code 1'; then
+    echo "ERROR: the failed export wasn't logged as a failure" >&2
+    exit 1
+fi
+echo "FAILURE DETECTION OK"
 
 echo ""
 echo "=== loop (interval 2s) ==="
@@ -115,6 +131,10 @@ cat "$CRON_LOG"
 
 grep -q 'Selected scheduler: cron (exports run as enteuser)' "$CRON_LOG"
 grep -q 'crond takes over' "$CRON_LOG"
+if grep -q 'MOCK_CWD_UNREADABLE' "$CRON_LOG"; then
+    echo "ERROR: cron exports start in a directory enteuser can't read" >&2
+    exit 1
+fi
 if grep -q 'secret-token' "$CRON_LOG"; then
     echo "ERROR: the healthcheck url leaked into the log" >&2
     exit 1
