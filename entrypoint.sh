@@ -135,6 +135,8 @@ write_crontab() {
 }
 
 if [ "${1:-}" = "--run-export" ]; then
+    # crond starts jobs in /root, which RUN_USER can't read
+    cd /
     run_export
     exit $?
 fi
