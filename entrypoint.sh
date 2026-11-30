@@ -95,14 +95,21 @@ run_export() {
     log "Running scheduled export job..."
     ping_healthcheck start
 
+    output="$(mktemp)"
     set +e
     (
         # shellcheck disable=SC3040 # busybox ash has pipefail
         set -o pipefail
-        ente export 2>&1 | sed 's/^/  /'
+        ente export 2>&1 | tee "$output" | sed 's/^/  /'
     )
     status=$?
     set -e
+
+    # ente-cli exits 0 even when an account fails to sync
+    if [ "$status" -eq 0 ] && grep -q '^Error syncing account' "$output"; then
+        status=1
+    fi
+    rm -f "$output"
 
     if [ "$status" -eq 0 ]; then
         log "Job complete."
