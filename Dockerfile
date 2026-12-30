@@ -29,7 +29,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
         -ldflags "-s -w -X main.AppVersion=${VERSION}" \
         -o /ente-cli main.go
 
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS runtime
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS runtime
 
 ARG VERSION=v0.3.0
 LABEL org.opencontainers.image.title="ente-cli" \
